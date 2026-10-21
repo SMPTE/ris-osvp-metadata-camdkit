@@ -297,6 +297,7 @@ class ARRIReaderTest(unittest.TestCase):
           self.assertAlmostEqual(clip.lens_t_number[0], reference.lens_t_number, 3)
 
       self.assertAlmostEqual(clip.shutter_angle, reference.shutter_angle, 1)
+
   def test_non_meter_distance_unit_raises_value_error(self):
     with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False, encoding="utf-8") as f:
       f.write("Lens Distance Unit\tExposure Index ASA\tProject FPS\n")
