@@ -116,9 +116,6 @@ def to_clip_from_json(path: str) -> camdkit.model.Clip:
         # camdkit does not yet handle nominal focal length for zoom lenses
         # clip.lens_nominal_focal_length = tuple()
 
-        # camdkit does not currently track effective focal length
-        # clip.lens_effective_focal_length = tuple()
-
         clip.lens_entrance_pupil_offset = tuple()
         clip.lens_focus_distance = tuple()
         clip.lens_t_number = tuple()
@@ -176,40 +173,32 @@ def to_clip_from_json(path: str) -> camdkit.model.Clip:
                         # n.b. lenses can have firmware versions but if this information is being
                         # presented to the camera, it is not currently (Nov 2025) being recorded
                         if 'lensSqueezeFactor' in set_payload:
-                            factor: str = set_payload['lensSqueezeFactor']
-                            if '/' not in factor:
-                                # A bug in early releases of ART_CMD generated squeeze factors that
-                                # were reduced to integers if the denominator divided evenly into
-                                # the numerator; handle that special case.
-                                clip.anamorphic_squeeze = StrictlyPositiveRational(int(factor), 1)
-                            else:
-                                clip.anamorphic_squeeze = parse_rational_string(factor)
+                            # n.b. early releases of ART_CMD wrote a squeeze factor such as "2/1"
+                            # as "2"; parse_rational_string accepts both forms.
+                            clip.anamorphic_squeeze = parse_rational_string(set_payload['lensSqueezeFactor'])
                     case 'Slate Info':
                         if 'cameraIndex' in set_payload:
                             clip.camera_label = set_payload['cameraIndex']
 
         def extract_frame_based_metadata():
-            first_frame: bool = True
+            nominal_focal_lengths: set[float] = set()
+            effective_focal_lengths: list[float] = []
             fbm = obj.get('frameBasedMetadata')
             for frame in fbm.get('frames'):
                 for fbm_set_name, fbm_set_value in frame.get('frameBasedMetadataSets').items():
                     match fbm_set_name:
                         case 'Lens State':
                             lens_state = fbm_set_value
-                            # n.b. at the moment ARRI does not provide pinhole focal length metadata
+                            # n.b. ARRI does not provide pinhole focal length metadata. Effective focal
+                            # length is not a substitute for it, so pinhole focal length is left unset.
                             if 'lensFocalLength' in lens_state:
-                                if first_frame:
-                                    # camdkit does not record changing nominal focal length for zoom lenses,
-                                    # arbitrarily this reader chooses the first frame's nominal focal length.
-                                    # microns to millimeters
-                                    nominal_focal_length: float = int(lens_state['lensFocalLength']) / 1000
-                                    clip.lens_nominal_focal_length = nominal_focal_length
-                                    first_frame = False
+                                # microns to millimeters
+                                nominal_focal_lengths.add(int(lens_state['lensFocalLength']) / 1000)
                             if 'lensEffectiveFocalLength' in lens_state:
-                                # microns to ...millimeters, except camdkit doesn't carry effective focal length
-                                pass
-                                # effective_focal_length: float = int(lens_state['lensEffectiveFocalLength']) / 1000
-                                # clip.lens_effective_focal_length += (effective_focal_length,)
+                                # files from some older cameras have a value of -1 here
+                                if lens_state['lensEffectiveFocalLength'] != -1:
+                                    # microns to millimeters
+                                    effective_focal_lengths.append(int(lens_state['lensEffectiveFocalLength']) / 1000)
                             if 'lensEntrancePupilOffset' in lens_state:
                                 # sometimes when the EPO is not known, the camera (incorrectly) records a -1 value
                                 if lens_state['lensEntrancePupilOffset'] != -1:
@@ -234,8 +223,16 @@ def to_clip_from_json(path: str) -> camdkit.model.Clip:
                                 samp_rate = parse_rational_string(sensor_state['sensorSampleRate'])
                                 shutter_angle: float = 360.0 * (exp_time.num / exp_time.denom) / (samp_rate.denom / samp_rate.num)
                                 clip.shutter_angle = shutter_angle
-            num_frames = StrictlyPositiveRational(len(fbm.get('frames')), 1)
-            clip.duration = num_frames * clip.capture_frame_rate
+            # camdkit does not record changing nominal focal length for zoom lenses, so
+            # as in the other readers it is set only if it is constant through the clip
+            if len(nominal_focal_lengths) == 1:
+                clip.lens_nominal_focal_length = nominal_focal_lengths.pop()
+            if effective_focal_lengths:
+                clip.lens_effective_focal_length = tuple(effective_focal_lengths)
+            if clip.capture_frame_rate is not None:
+                # duration in seconds is the number of frames divided by the frame rate
+                frame_rate = clip.capture_frame_rate
+                clip.duration = Fraction(len(fbm.get('frames')) * frame_rate.denom, frame_rate.num)
 
         extract_clip_based_metadata()
         extract_descriptive_metadata()

@@ -36,6 +36,7 @@ class JSONTestCaseData(BaseModel):
     lens_model: str | None
     lens_serial_number: str | None
     lens_nominal_focal_length: float | None
+    lens_effective_focal_length: float | None
     lens_focus_distance: float | None
     lens_t_number: float | None
     lens_entrance_pupil_offset: float | None
@@ -58,7 +59,9 @@ JSON_TEST_CASES_DATA = {
         'lens_make': 'ARRI',
         'lens_model': 'SZ45-135 T2.8',
         'lens_serial_number': '137384',
-        'lens_nominal_focal_length': 67.885,
+        # the lens was zoomed during the clip, so there is no single nominal focal length
+        'lens_nominal_focal_length': None,
+        'lens_effective_focal_length': 67.697,
         'lens_focus_distance': 4.021,
         'lens_t_number': 5.641,
         'lens_entrance_pupil_offset': 0.230804,
@@ -80,6 +83,7 @@ JSON_TEST_CASES_DATA = {
         'lens_model': '50-110mm',
         'lens_serial_number': '17025',
         'lens_nominal_focal_length': None,
+        'lens_effective_focal_length': None,
         'lens_focus_distance': None,
         'lens_t_number': None,
         'lens_entrance_pupil_offset': None,
@@ -101,6 +105,7 @@ JSON_TEST_CASES_DATA = {
         'lens_model': 'SP58 T1.8',
         'lens_serial_number': '63541',
         'lens_nominal_focal_length': 58.0,
+        'lens_effective_focal_length': 57.794,
         'lens_focus_distance': 2.395,
         'lens_t_number': 3.615,
         'lens_entrance_pupil_offset': 0.14408,
@@ -122,6 +127,7 @@ JSON_TEST_CASES_DATA = {
         'lens_model': 'SP150 T1.8',
         'lens_serial_number': '12222',
         'lens_nominal_focal_length': 150.0,
+        'lens_effective_focal_length': None,
         'lens_focus_distance': 1.749,
         'lens_t_number': 1.988,
         # n.b. note that this entrance pupil offset appears to be hallucinated by the
@@ -147,6 +153,7 @@ JSON_TEST_CASES_DATA = {
         'lens_model': 'SP40 T1.8',
         'lens_serial_number': '2',
         'lens_nominal_focal_length': 40.0,
+        'lens_effective_focal_length': None,
         'lens_focus_distance': 4.844,
         'lens_t_number': 1.782,
         # n.b. note that this entrance pupil offset appears to be hallucinated by the
@@ -171,6 +178,7 @@ JSON_TEST_CASES_DATA = {
         'lens_model': None,
         'lens_serial_number': '0', # check in GUI
         'lens_nominal_focal_length': None,
+        'lens_effective_focal_length': None,
         'lens_focus_distance': None,
         'lens_t_number': None,
         # EPO was '-1' in file, almost certainly to mean 'unknown'
@@ -193,6 +201,7 @@ JSON_TEST_CASES_DATA = {
         'lens_model': 'Alura AZ15.5-45 T2.8',
         'lens_serial_number': '23308',
         'lens_nominal_focal_length': 26.266,
+        'lens_effective_focal_length': None,
         'lens_focus_distance': 0.78,
         'lens_t_number': 6.216,
         'lens_entrance_pupil_offset': None,
@@ -280,6 +289,15 @@ class ARRIReaderTest(unittest.TestCase):
       self.assertAlmostEqual(clip.lens_nominal_focal_length,
                              reference.lens_nominal_focal_length, 1)
 
+      if reference.lens_effective_focal_length is None:
+          self.assertIsNone(clip.lens_effective_focal_length)
+      else:
+          self.assertAlmostEqual(clip.lens_effective_focal_length[0],
+                                 reference.lens_effective_focal_length, 3)
+
+      # ARRI does not provide pinhole focal length
+      self.assertIsNone(clip.lens_pinhole_focal_length)
+
       if clip.lens_focus_distance:
           self.assertAlmostEqual(clip.lens_focus_distance[0],
                                  reference.lens_focus_distance, 3)
@@ -297,6 +315,17 @@ class ARRIReaderTest(unittest.TestCase):
           self.assertAlmostEqual(clip.lens_t_number[0], reference.lens_t_number, 3)
 
       self.assertAlmostEqual(clip.shutter_angle, reference.shutter_angle, 1)
+
+  def test_reader_json_zoom(self):
+      clip = camdkit.arri.reader.to_clip("src/test/resources/arri/DW0001C001_251020_111956_c1I7H.json")
+      # the lens is zoomed during the clip, so there is no single nominal focal
+      # length, and effective focal length changes from frame to frame
+      self.assertIsNone(clip.lens_nominal_focal_length)
+      self.assertEqual(len(clip.lens_effective_focal_length), 190)
+      self.assertEqual(clip.lens_effective_focal_length[0], 67.697)
+      self.assertEqual(clip.lens_effective_focal_length[-1], 45.35)
+      # 190 frames at 24 frames per second
+      self.assertEqual(clip.duration, StrictlyPositiveRational(95, 12))
 
   def test_non_meter_distance_unit_raises_value_error(self):
     with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False, encoding="utf-8") as f:

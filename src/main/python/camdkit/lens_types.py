@@ -242,8 +242,18 @@ The parameter shall contain at least one normalised values (0..1) for the FIZ en
       Field(alias="fStop",
             json_schema_extra={"clip_property": "lens_f_number",
                                "constraints": STRICTLY_POSITIVE_REAL})] = None
-    """The linear f-number of the lens, equal to the focal length divided
-    by the diameter of the entrance pupil.
+    """The linear f-number of the lens, equal to the effective focal length
+    divided by the diameter of the entrance pupil.
+    """
+
+    effective_focal_length: Annotated[tuple[StrictlyPositiveFloat, ...] | None,
+      Field(alias="effectiveFocalLength",
+            json_schema_extra={"units": MILLIMETER,
+                               "clip_property": "lens_effective_focal_length",
+                               "constraints": STRICTLY_POSITIVE_REAL})] = None
+    """Distance between the back nodal point and the back focal point of the
+    lens, in the thick lens model, at its current zoom and focus. Not a
+    substitute for pinhole focal length in a virtual camera.
     """
 
     pinhole_focal_length: Annotated[tuple[StrictlyPositiveFloat, ...] | None,
@@ -251,7 +261,10 @@ The parameter shall contain at least one normalised values (0..1) for the FIZ en
             json_schema_extra={"units": MILLIMETER,
                                "clip_property": "lens_pinhole_focal_length",
                                "constraints": STRICTLY_POSITIVE_REAL})] = None
-    """Distance between the pinhole and the image plane in the simple CGI pinhole camera model."""
+    """Distance between the pinhole and the image plane in the simple CGI
+    pinhole camera model. With the pinhole at the entrance pupil, it gives the
+    field of view of the undistorted image at the current zoom and focus.
+    """
 
     focus_distance: Annotated[tuple[StrictlyPositiveFloat, ...] | None,
       Field(alias="focusDistance",
