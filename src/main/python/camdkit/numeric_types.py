@@ -85,8 +85,10 @@ class Rational(CompatibleBaseModel):
         return Rational(self.num * wrapped.num, self.denom * wrapped.denom)
 
     def __rtruediv__(self, other: Any):
+        # n.b. this is other / self
         wrapped = Rational._canonicalize(other)
-        return Rational(self.num * wrapped.denom, self.denom * wrapped.num)
+        quotient = Fraction(wrapped.num * self.denom, wrapped.denom * self.num)
+        return Rational(quotient.numerator, quotient.denominator)
 
 
 class StrictlyPositiveRational(CompatibleBaseModel):
@@ -117,8 +119,10 @@ class StrictlyPositiveRational(CompatibleBaseModel):
         return StrictlyPositiveRational(self.num * wrapped.num, self.denom * wrapped.denom)
 
     def __rtruediv__(self, other: Any):
+        # n.b. this is other / self
         wrapped = StrictlyPositiveRational._canonicalize(other)
-        return StrictlyPositiveRational(self.num * wrapped.denom, self.denom * wrapped.num)
+        quotient = Fraction(wrapped.num * self.denom, wrapped.denom * self.num)
+        return StrictlyPositiveRational(quotient.numerator, quotient.denominator)
 
 def rationalize_strictly_and_positively(x: Any) -> StrictlyPositiveRational:
     if x:

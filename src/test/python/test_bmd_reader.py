@@ -8,6 +8,7 @@
 
 import io
 import unittest
+from fractions import Fraction
 
 import camdkit.bmd.reader
 import camdkit.model
@@ -39,6 +40,9 @@ class BMDReaderTest(unittest.TestCase):
     )
 
     self.assertEqual(clip.capture_frame_rate, 48)
+
+    # 1 frame at 48 frames per second
+    self.assertEqual(clip.duration, Fraction(1, 48))
 
     self.assertEqual(clip.lens_nominal_focal_length, 50)
 
