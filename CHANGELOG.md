@@ -1,11 +1,21 @@
 # Changes to camdkit
 ## (in reverse chronological order of release)
 
-## Changes after 1.0.1
+## Changes after 1.0.1 and before 1.0.2
 
 - `lens_effective_focal_length` (`effectiveFocalLength`) added as a per-frame lens parameter. It is the focal length of the lens in the thick lens model, and is not a substitute for `pinhole_focal_length`.
 - The definition of `pinhole_focal_length` expanded, and that of `f_number` changed to refer to effective focal length
 - ARRI reader can import JSON metadata exported by `art-cmd`, including effective focal length. ARRI does not provide pinhole focal length, so the reader leaves it unset.
+- ARRI reader supports metadata exported by the ARRI Reference Tool
+- `Clip.to_pseudo_frame_json` added
+- Examples regenerated against the v1.0.1 schema
+- Mo-Sys F4 reader no longer fails on packets without a focal length, timecode or lens encoder axis, and its `to_clip` frame count is corrected
+- BMD reader keeps focal length when `shutter_value` is absent, and raises `ValueError` on bad input
+- ARRI reader raises `ValueError` for an unsupported distance unit
+- RED and BMD readers report the correct clip duration
+- Python reference parser reads `lens.pinholeFocalLength`
+- Development environment moved from Pipenv to uv; Python requirement relaxed to `>=3.11`
+- CI no longer fails on pull requests from forks
 
 ## Changes after 1.0.0 and before 1.0.1
 
