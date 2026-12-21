@@ -1,6 +1,12 @@
 # Changes to camdkit
 ## (in reverse chronological order of release)
 
+## Changes after 1.0.1
+
+- `lens_effective_focal_length` (`effectiveFocalLength`) added as a per-frame lens parameter. It is the focal length of the lens in the thick lens model, and is not a substitute for `pinhole_focal_length`.
+- The definition of `pinhole_focal_length` expanded, and that of `f_number` changed to refer to effective focal length
+- ARRI reader can import JSON metadata exported by `art-cmd`, including effective focal length. ARRI does not provide pinhole focal length, so the reader leaves it unset.
+
 ## Changes after 1.0.0 and before 1.0.1
 
 - Fletcher algorithm updated to the mod 256 version

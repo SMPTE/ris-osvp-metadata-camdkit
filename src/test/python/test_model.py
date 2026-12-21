@@ -115,6 +115,7 @@ class ModelTest(unittest.TestCase):
 
     clip.lens_t_number = (2000, 4000)
     clip.lens_f_number = (1200, 2800)
+    clip.lens_effective_focal_length = (2.1, 4.1)
     clip.lens_pinhole_focal_length = (2.0, 4.0)
     clip.lens_focus_distance = (2, 4)
     clip.lens_entrance_pupil_offset = (1.23, 2.34)
@@ -220,6 +221,7 @@ class ModelTest(unittest.TestCase):
 
     self.assertTupleEqual(d["lens"]["tStop"], (2000, 4000))
     self.assertTupleEqual(d["lens"]["fStop"], (1200, 2800))
+    self.assertTupleEqual(d["lens"]["effectiveFocalLength"], (2.1, 4.1))
     self.assertTupleEqual(d["lens"]["pinholeFocalLength"], (2.0, 4.0))
     self.assertTupleEqual(d["lens"]["focusDistance"], (2, 4))
     self.assertTupleEqual(d["lens"]["entrancePupilOffset"], (1.23, 2.34))
@@ -384,6 +386,22 @@ class ModelTest(unittest.TestCase):
     clip.lens_t_number = value
 
     self.assertTupleEqual(clip.lens_t_number, value)
+
+  def test_effective_focal_length(self):
+    clip = Clip()
+
+    self.assertIsNone(clip.lens_effective_focal_length)
+
+    with self.assertRaises(ValueError):
+      clip.lens_effective_focal_length = (0.0,)
+    with self.assertRaises(ValueError):
+      clip.lens_effective_focal_length = (-1.0,)
+
+    value = (24.1, 24.2)
+
+    clip.lens_effective_focal_length = value
+
+    self.assertTupleEqual(clip.lens_effective_focal_length, value)
 
   def test_pinhole_focal_length(self):
     clip = Clip()

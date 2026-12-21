@@ -49,6 +49,7 @@ def unwrap_clip_to_pseudo_frame(wrapped_clip: JsonSchemaValue) -> JsonSchemaValu
     ("lens", "distortion"),
     ("lens", "distortionOffset"),
     ("lens", "distortionOverscan"),
+    ("lens", "effectiveFocalLength"),
     ("lens", "encoders"),
     ("lens", "entrancePupilOffset"),
     ("lens", "exposureFalloff"),
