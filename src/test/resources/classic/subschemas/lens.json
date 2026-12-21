@@ -64,6 +64,12 @@
       "type": "object",
       "units": "millimeter"
     },
+    "effectiveFocalLength": {
+      "description": "Distance between the back nodal point and the back focal point of the\nlens, in the thick lens model, at its current zoom and focus. Not a\nsubstitute for pinhole focal length in a virtual camera.\n",
+      "exclusiveMinimum": 0.0,
+      "type": "number",
+      "units": "millimeter"
+    },
     "encoders": {
       "additionalProperties": false,
       "anyOf": [
@@ -128,7 +134,7 @@
       "type": "object"
     },
     "fStop": {
-      "description": "The linear f-number of the lens, equal to the focal length divided\nby the diameter of the entrance pupil.\n",
+      "description": "The linear f-number of the lens, equal to the effective focal length\ndivided by the diameter of the entrance pupil.\n",
       "exclusiveMinimum": 0.0,
       "type": "number"
     },
@@ -139,7 +145,7 @@
       "units": "meter"
     },
     "pinholeFocalLength": {
-      "description": "Distance between the pinhole and the image plane in the simple CGI pinhole camera model.",
+      "description": "Distance between the pinhole and the image plane in the simple CGI\npinhole camera model. With the pinhole at the entrance pupil, it gives the\nfield of view of the undistorted image at the current zoom and focus.\n",
       "exclusiveMinimum": 0.0,
       "type": "number",
       "units": "millimeter"

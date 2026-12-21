@@ -4,15 +4,18 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright Contributors to the SMTPE RIS OSVP Metadata Project
 
-'''ARRI camera metadata reader'''
+"""ARRI camera metadata reader"""
 
 import csv
 import math
-import typing
 from fractions import Fraction
+
+import json
 
 import camdkit.model
 import camdkit.utils as utils
+from camdkit.camera_types import PhysicalDimensions, SenselDimensions
+from camdkit.numeric_types import StrictlyPositiveFloat, StrictlyPositiveRational
 
 # https://www.arri.com/resource/blob/31908/14147b455c90a9a35018c0d091350ff3/2021-10-arri-formatsandresolutionsoverview-3-4-data.pdf
 _CAMERA_FAMILY_PIXEL_PITCH_MAP = {
@@ -22,13 +25,21 @@ _CAMERA_FAMILY_PIXEL_PITCH_MAP = {
   ("ALEXALF", 4448) : Fraction(367000, 4448),
 }
 
-def t_number_from_linear_iris_value(lin_value: int) -> typing.Optional[Fraction]:
+def t_number_from_linear_iris_value(lin_value: int) -> StrictlyPositiveFloat:
   """Calculate t-number (regular iris values) from linear iris values
   """
   return math.pow(2, (lin_value - 1000)/1000/2)
 
-def to_clip(csv_path: str) -> camdkit.model.Clip:
-  """Read ARRI camera metadata into a `Clip`. `csv_path` is the path to a CSV
+def to_clip(path: str) -> camdkit.model.Clip:
+    if path.lower().endswith(".csv"):
+        return to_clip_from_csv(path)
+    elif path.lower().endswith(".json"):
+        return to_clip_from_json(path)
+    else:
+        raise ValueError(f"ARRI exported metadata must be in either CSV or JSON format")
+
+def to_clip_from_csv(csv_path: str) -> camdkit.model.Clip:
+  """Read ARRI camera metadata into a `Clip`. `path` is the path to a CSV
   file extracted using ARRI Meta Extract (AME)."""
 
   with open(csv_path, encoding="utf-8") as csvfile:
@@ -59,6 +70,9 @@ def to_clip(csv_path: str) -> camdkit.model.Clip:
     if lens_model.startswith("ARRI "):
       clip.lens_make = "ARRI"
       clip.lens_model = lens_model[5:]
+    elif lens_model.startswith("Fujinon "):
+        clip.lens_make = "Fujinon"
+        clip.lens_model = lens_model[8:]
     else:
       clip.lens_model = lens_model
 
@@ -74,7 +88,7 @@ def to_clip(csv_path: str) -> camdkit.model.Clip:
       width=int(csv_data[0]["Image Width"]),
       height=int(csv_data[0]["Image Height"])
     )
-    pixel_pitch = _CAMERA_FAMILY_PIXEL_PITCH_MAP[(csv_data[0]["Camera Family"], pix_dims.width)]
+    pixel_pitch = _CAMERA_FAMILY_PIXEL_PITCH_MAP[(csv_data[0]["Camera Family"], int(pix_dims.width))]
     clip.active_sensor_physical_dimensions = camdkit.model.Dimensions(
         width=pix_dims.width * pixel_pitch / 1000.0,
         height=pix_dims.height * pixel_pitch / 1000.0
@@ -89,7 +103,138 @@ def to_clip(csv_path: str) -> camdkit.model.Clip:
 
     clip.lens_t_number = tuple(t_number_from_linear_iris_value(int(m["Lens Linear Iris"])) for m in csv_data)
 
-    # TODO: Entrance Pupil Position
-    # TODO: Sensor physical dimensions
-
   return clip
+
+
+def to_clip_from_json(path: str) -> camdkit.model.Clip:
+    """Read ARRI camera metadata into a `Clip`. `path` is the path to a CSV
+    file extracted using the command-line ARRI Reference Tool (ART_CMD)."""
+    with open(path, encoding="utf-8") as fp:
+        obj:dict = json.load(fp)
+        clip = camdkit.model.Clip()
+
+        # camdkit does not yet handle nominal focal length for zoom lenses
+        # clip.lens_nominal_focal_length = tuple()
+
+        clip.lens_entrance_pupil_offset = tuple()
+        clip.lens_focus_distance = tuple()
+        clip.lens_t_number = tuple()
+
+        def parse_rational_string(frac: str) -> StrictlyPositiveRational:
+            temp = Fraction(frac)
+            return StrictlyPositiveRational(temp.numerator, temp.denominator)
+
+        def extract_clip_based_metadata():
+            cbm_sets = obj.get('clipBasedMetadataSets', list())
+            for cbm_set in cbm_sets:
+                set_name = cbm_set.get('metadataSetName')
+                set_payload = cbm_set.get('metadataSetPayload')
+                match set_name:
+                    case 'Sensor Device':
+                        width = set_payload['sensorDimensions'].get('width')
+                        height = set_payload['sensorDimensions'].get('height')
+                        clip.active_sensor_physical_dimensions = PhysicalDimensions(width, height)
+                    case 'Sensor State':
+                        width = set_payload['acquisitionRect'].get('width')
+                        height = set_payload['acquisitionRect'].get('height')
+                        clip.active_sensor_resolution = SenselDimensions(width, height)
+
+        def extract_descriptive_metadata():
+            dm_sets = obj.get('descriptiveMetadataSets')
+            for dm_set in dm_sets:
+                set_name = dm_set.get('metadataSetName')
+                set_payload = dm_set.get('metadataSetPayload')
+                match set_name:
+                    case 'Camera Device':
+                        clip.camera_make = 'ARRI'
+                        if 'cameraModel' in set_payload:
+                            # It is possible that if ART_CMD was used on some incredibly old content,
+                            # (pre-2011?) such content might not be carrying the camera mode.
+                            if set_payload['cameraModel'].startswith('ARRI '):
+                                clip.camera_model = set_payload['cameraModel'][5:]
+                            else:
+                                clip.camera_model = set_payload['cameraModel']
+                        if 'cameraSerialNumber' in set_payload:
+                            clip.camera_serial_number = set_payload['cameraSerialNumber']
+                        if 'cameraSoftwarePackageName' in set_payload:
+                            clip.camera_firmware = set_payload['cameraSoftwarePackageName']
+                    case 'Lens Device':
+                        if 'lensModel' in set_payload:
+                            if set_payload['lensModel'].startswith('ARRI '):
+                                clip.lens_make = 'ARRI'
+                                clip.lens_model = set_payload['lensModel'][5:]
+                            elif set_payload['lensModel'].startswith('Fujinon '):
+                                clip.lens_make = 'Fujinon'
+                                clip.lens_model = set_payload['lensModel'][8:]
+                            else:
+                                clip.lens_model = set_payload['lensModel']
+                        if 'lensSerialNumber' in set_payload:
+                            clip.lens_serial_number = set_payload['lensSerialNumber']
+                        # n.b. lenses can have firmware versions but if this information is being
+                        # presented to the camera, it is not currently (Nov 2025) being recorded
+                        if 'lensSqueezeFactor' in set_payload:
+                            # n.b. early releases of ART_CMD wrote a squeeze factor such as "2/1"
+                            # as "2"; parse_rational_string accepts both forms.
+                            clip.anamorphic_squeeze = parse_rational_string(set_payload['lensSqueezeFactor'])
+                    case 'Slate Info':
+                        if 'cameraIndex' in set_payload:
+                            clip.camera_label = set_payload['cameraIndex']
+
+        def extract_frame_based_metadata():
+            nominal_focal_lengths: set[float] = set()
+            effective_focal_lengths: list[float] = []
+            fbm = obj.get('frameBasedMetadata')
+            for frame in fbm.get('frames'):
+                for fbm_set_name, fbm_set_value in frame.get('frameBasedMetadataSets').items():
+                    match fbm_set_name:
+                        case 'Lens State':
+                            lens_state = fbm_set_value
+                            # n.b. ARRI does not provide pinhole focal length metadata. Effective focal
+                            # length is not a substitute for it, so pinhole focal length is left unset.
+                            if 'lensFocalLength' in lens_state:
+                                # microns to millimeters
+                                nominal_focal_lengths.add(int(lens_state['lensFocalLength']) / 1000)
+                            if 'lensEffectiveFocalLength' in lens_state:
+                                # files from some older cameras have a value of -1 here
+                                if lens_state['lensEffectiveFocalLength'] != -1:
+                                    # microns to millimeters
+                                    effective_focal_lengths.append(int(lens_state['lensEffectiveFocalLength']) / 1000)
+                            if 'lensEntrancePupilOffset' in lens_state:
+                                # sometimes when the EPO is not known, the camera (incorrectly) records a -1 value
+                                if lens_state['lensEntrancePupilOffset'] != -1:
+                                    # microns to meters
+                                    entrance_pupil_offset: float = int(lens_state['lensEntrancePupilOffset']) / 1000000
+                                    clip.lens_entrance_pupil_offset += (entrance_pupil_offset,)
+                            if 'lensFocusDistanceMetric' in lens_state:
+                                # microns to millimeters
+                                focus_distance: float = int(lens_state['lensFocusDistanceMetric']) / 1000
+                                clip.lens_focus_distance += (focus_distance,)
+                            if 'lensIris' in lens_state:
+                                linear_iris_value = int(lens_state['lensIris'])
+                                clip.lens_t_number += (t_number_from_linear_iris_value(linear_iris_value),)
+                        case 'Sensor State':
+                            sensor_state = fbm_set_value
+                            if 'sensorSampleRate' in sensor_state:
+                                clip.capture_frame_rate = parse_rational_string(sensor_state['sensorSampleRate'])
+                            if 'exposureIndex' in sensor_state:
+                                clip.iso = sensor_state['exposureIndex']
+                            if 'exposureTime' in sensor_state:
+                                exp_time = parse_rational_string(sensor_state['exposureTime'])
+                                samp_rate = parse_rational_string(sensor_state['sensorSampleRate'])
+                                shutter_angle: float = 360.0 * (exp_time.num / exp_time.denom) / (samp_rate.denom / samp_rate.num)
+                                clip.shutter_angle = shutter_angle
+            # camdkit does not record changing nominal focal length for zoom lenses, so
+            # as in the other readers it is set only if it is constant through the clip
+            if len(nominal_focal_lengths) == 1:
+                clip.lens_nominal_focal_length = nominal_focal_lengths.pop()
+            if effective_focal_lengths:
+                clip.lens_effective_focal_length = tuple(effective_focal_lengths)
+            if clip.capture_frame_rate is not None:
+                # duration in seconds is the number of frames divided by the frame rate
+                frame_rate = clip.capture_frame_rate
+                clip.duration = Fraction(len(fbm.get('frames')) * frame_rate.denom, frame_rate.num)
+
+        extract_clip_based_metadata()
+        extract_descriptive_metadata()
+        extract_frame_based_metadata()
+    return clip
