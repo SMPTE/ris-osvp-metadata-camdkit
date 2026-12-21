@@ -10,15 +10,12 @@ requires-python = ">=3.11"
 dependencies = [
     "pydantic",
     "jsonref",
-    "cbor2",
-    "ntplib",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pylint==2.6.0",
     "coverage",
-    "jsonschema",
     "jinja2",
 ]
 

@@ -6,6 +6,7 @@
 - `lens_effective_focal_length` (`effectiveFocalLength`) added as a per-frame lens parameter. It is the focal length of the lens in the thick lens model, and is not a substitute for `pinhole_focal_length`.
 - The definition of `pinhole_focal_length` expanded, and that of `f_number` changed to refer to effective focal length
 - ARRI reader can import JSON metadata exported by `art-cmd`, including effective focal length. ARRI does not provide pinhole focal length, so the reader leaves it unset.
+- The Python and C++ reference parsers, sender and receiver moved to the [opentrackio-reference](https://github.com/jamesmosys/opentrackio-reference) repository. `cbor2` and `ntplib` are no longer dependencies of camdkit, and `jsonschema` is no longer a dev dependency.
 
 ## Changes after 1.0.0 and before 1.0.1
 
