@@ -45,6 +45,9 @@ class VeniceReaderTest(unittest.TestCase):
 
     self.assertEqual(clip.capture_frame_rate, 24)
 
+    # 588 frames at 24 frames per second
+    self.assertEqual(clip.duration, Fraction(49, 2))
+
     self.assertEqual(clip.anamorphic_squeeze, 1)
 
     self.assertEqual(clip.shutter_angle, 103.8)

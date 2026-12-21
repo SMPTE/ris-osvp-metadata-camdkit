@@ -70,7 +70,7 @@ def to_clip(metadata_file: typing.IO) -> camdkit.model.Clip:
 
   # duration
   if clip.capture_frame_rate is not None:
-    clip.duration = clip.capture_frame_rate * len(frame_data)
+    clip.duration = len(frame_data) / clip.capture_frame_rate
 
   # anamorphic_squeeze
   anamorphic_enable = int(clip_data.get("anamorphic_enable", 0))

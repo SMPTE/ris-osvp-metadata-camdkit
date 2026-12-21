@@ -46,6 +46,9 @@ class REDReaderTest(unittest.TestCase):
 
     self.assertEqual(clip.capture_frame_rate, 24)
 
+    # 2 frames at 24 frames per second
+    self.assertEqual(clip.duration, Fraction(1, 12))
+
     self.assertEqual(clip.anamorphic_squeeze, 1)
 
     self.assertEqual(clip.shutter_angle, 180)

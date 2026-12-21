@@ -7,6 +7,7 @@
 '''Canon camera reader tests'''
 
 import unittest
+from fractions import Fraction
 
 import camdkit.canon.reader
 
@@ -32,6 +33,9 @@ class CanonReaderTest(unittest.TestCase):
     self.assertEqual(clip.lens_t_number[0], 4.5)        # t_number: 4.5
 
     self.assertIsNone(clip.capture_frame_rate)
+
+    # the file gives a duration of 135135 at a timescale of 30000
+    self.assertEqual(clip.duration, Fraction(9009, 2000))
 
     self.assertIsNone(clip.lens_serial_number)
 

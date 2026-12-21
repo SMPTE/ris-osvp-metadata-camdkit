@@ -247,6 +247,23 @@ class NumericsTestCases(unittest.TestCase):
         unity_or_greater_float_schema = entire_schema["properties"]["value"]
         self.assertDictEqual(expected_schema, unity_or_greater_float_schema)
 
+    def test_rational_division(self):
+        # dividing a number by a Rational
+        self.assertEqual(1 / Rational(24, 1), Rational(1, 24))
+        self.assertEqual(240 / Rational(24, 1), Rational(10, 1))
+        self.assertEqual(Fraction(1, 2) / Rational(3, 4), Rational(2, 3))
+        self.assertEqual(1 / Rational(-2, 1), Rational(-1, 2))
+        with self.assertRaises(ZeroDivisionError):
+            1 / Rational(0, 1)
+
+    def test_strictly_positive_rational_division(self):
+        # dividing a number by a StrictlyPositiveRational, e.g. a frame count by a frame rate
+        self.assertEqual(1 / StrictlyPositiveRational(24, 1), StrictlyPositiveRational(1, 24))
+        self.assertEqual(240 / StrictlyPositiveRational(24, 1), StrictlyPositiveRational(10, 1))
+        # 24 frames at 24000/1001 frames per second last 1.001 seconds
+        self.assertEqual(24 / StrictlyPositiveRational(24000, 1001), StrictlyPositiveRational(1001, 1000))
+        self.assertEqual(Fraction(1, 2) / StrictlyPositiveRational(3, 4), StrictlyPositiveRational(2, 3))
+
     def test_rational(self):
         with self.assertRaises(ValidationError):
             Rational(MIN_INT_32 - 1, 1)

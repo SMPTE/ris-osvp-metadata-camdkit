@@ -40,6 +40,9 @@ class ARRIReaderTest(unittest.TestCase):
 
     self.assertEqual(clip.capture_frame_rate, 24)
 
+    # 500 frames at 24 frames per second
+    self.assertEqual(clip.duration, Fraction(125, 6))
+
     self.assertEqual(clip.lens_nominal_focal_length, 40)
 
     self.assertEqual(clip.lens_focus_distance[0], 4.812)
