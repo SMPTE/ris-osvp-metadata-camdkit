@@ -25,6 +25,9 @@ jobs:
       contents: write
       pull-requests: write
 
+    env:
+      CAN_PUBLISH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+
     steps:
       - uses: actions/checkout@v4
 
@@ -51,14 +54,22 @@ jobs:
         run: |
           pipenv run python src/tools/python/make_opentrackio_documentation.py
 
+      - name: Upload documentation
+        if: env.CAN_PUBLISH != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: opentrackio-documentation
+          path: build/opentrackio
+
       - name: Configure AWS Credentials
+        if: env.CAN_PUBLISH == 'true'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ env.AWS_RIS_PUB_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Create review copy at https://ris-pub.smpte.org/
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && env.CAN_PUBLISH == 'true'
         id: deployRISpub
         shell: bash
         run: |
@@ -73,7 +84,7 @@ jobs:
           aws s3 sync ./build/opentrackio s3://${{ env.AWS_RIS_PUB_BUCKET }}/${{ steps.repo_basename.outputs.VALUE }}
 
       - uses: marocchino/sticky-pull-request-comment@v2
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && env.CAN_PUBLISH == 'true'
         with:
           message: |
             [OpenTrackIO documentation](${{ env.RIS_PUB_PREFIX }}/${{ steps.deployRISpub.outputs.SNAP_PATH }}/)
